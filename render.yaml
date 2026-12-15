@@ -1,0 +1,7 @@
+# Render.com Blueprint: New → Blueprint → chọn repo này.
+services:
+  - type: web
+    name: ytmp3
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
