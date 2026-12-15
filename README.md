@@ -40,6 +40,24 @@ Cấu hình trong `src/YtMp3.Api/appsettings.json` (mục `YtMp3`) hoặc biến
 | `CacheTtlMinutes` | 180 | File đã chuyển đổi bị xoá nếu không ai dùng (≥ JobTtl) |
 | `CleanupIntervalSeconds` | 300 | Chu kỳ dọn dẹp |
 
+## Chạy bằng Docker / deploy lên mạng
+```bash
+docker build -t ytmp3 .
+docker run -p 8080:8080 ytmp3        # http://localhost:8080
+```
+Image đã có sẵn ffmpeg, chạy bằng user thường, đọc cổng từ biến `PORT` (Render, Railway, Koyeb… tự đặt biến này).
+
+**Render.com (làm được hoàn toàn trên điện thoại):** đăng nhập Render bằng GitHub → **New → Blueprint** → chọn repo này
+(Render đọc `render.yaml`) → **Apply**. Sau vài phút sẽ có link dạng `https://ytmp3-xxxx.onrender.com`.
+Gói miễn phí "ngủ" sau 15 phút không dùng, lần mở đầu tiên chờ ~1 phút.
+
+> ⚠️ Máy chủ cloud (Render, Railway, VPS…) thường bị YouTube chặn bằng kiểm tra chống bot, khi đó mọi video báo
+> "Video không khả dụng". Giao diện vẫn chạy, nhưng để chuyển đổi được thật, nên chạy trên máy tính ở nhà (xem dưới).
+
+**Dùng từ điện thoại khi chạy trên máy tính ở nhà:** chạy `dotnet run --project src/YtMp3.Api --urls http://0.0.0.0:5080`
+(hoặc `docker run -p 5080:8080 ytmp3`), rồi trên điện thoại cùng Wi-Fi mở `http://<IP-máy-tính>:5080`
+(xem IP bằng `ipconfig` trên Windows; có thể phải cho phép cổng 5080 trong Windows Firewall).
+
 ## Web API
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
@@ -105,7 +123,7 @@ Tiến độ báo qua `IProgress<ConversionProgress>` (stage + % tổng), giai �
 - [x] Giai đoạn 0 – thư viện lõi + CLI
 - [x] Giai đoạn 1 – Web API, hàng đợi, SSE, giao diện web
 - [x] Giai đoạn 2 – nhiều link + zip, OGG/M4A, bitrate, ảnh bìa, cache
-- [ ] Giai đoạn 3 – rate limit theo IP, giới hạn dung lượng đĩa, chia lượt công bằng giữa người dùng, Docker, logging
+- [ ] Giai đoạn 3 – rate limit theo IP, giới hạn dung lượng đĩa, chia lượt công bằng giữa người dùng, logging (Docker: đã có)
 - [ ] Mở rộng – playlist, `YtDlpExtractor` dự phòng, tài khoản
 
 ## Lưu ý: YouTube chặn IP máy chủ
