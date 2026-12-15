@@ -6,6 +6,9 @@ public enum ErrorCode
     InvalidUrl,
     InvalidOptions,
     VideoUnavailable,
+
+    /// <summary>YouTube refused this server (bot check / rate limit). Common on cloud hosting.</summary>
+    BlockedByYoutube,
     VideoTooLong,
     LiveStreamNotSupported,
     NoAudioStream,
