@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YtMp3 – Chuyển YouTube sang MP3</title>
+  <meta name="description" content="Chuyển video YouTube sang MP3, OGG hoặc M4A có ảnh bìa và thông tin bài hát.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%234f46e5'%3E%3Cpath d='M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.3l-8 1.33z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Apply the saved theme before first paint to avoid a flash.
+    (function () {
+      var t = localStorage.getItem('ytmp3.theme');
+      if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.3l-8 1.33z"/></svg>
+      <span>YtMp3</span>
+    </div>
+    <button type="button" class="icon-button" id="theme-toggle" aria-label="Đổi giao diện sáng/tối" title="Đổi giao diện sáng/tối">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>
+    </button>
+  </header>
+
+  <main class="container">
+    <section class="intro">
+      <h1>Chuyển YouTube sang MP3</h1>
+      <p>Dán link, chọn định dạng, tải về kèm ảnh bìa và tên bài hát. Nhiều link sẽ được gói thành một file .zip.</p>
+    </section>
+
+    <!-- Step 1: collect links and options -->
+    <section class="card" id="compose">
+      <form id="add-form" class="add-form" autocomplete="off">
+        <label for="url-input" class="label">Link YouTube</label>
+        <div class="add-row">
+          <textarea id="url-input" rows="2" placeholder="https://www.youtube.com/watch?v=…&#10;Dán nhiều link, mỗi dòng một link" spellcheck="false"></textarea>
+          <button type="submit" class="button secondary">Thêm</button>
+        </div>
+        <p class="hint">Hỗ trợ link video, Shorts, youtu.be và YouTube Music. Nhấn Enter để thêm, Shift+Enter để xuống dòng.</p>
+      </form>
+
+      <div id="entry-list-wrap" hidden>
+        <div class="list-header">
+          <span id="entry-count"></span>
+          <button type="button" class="link-button" id="clear-entries">Xoá tất cả</button>
+        </div>
+        <ul class="item-list" id="entry-list"></ul>
+      </div>
+
+      <fieldset class="options">
+        <legend class="label">Định dạng</legend>
+        <div class="segmented" role="radiogroup">
+          <label><input type="radio" name="format" value="mp3" checked><span><strong>MP3</strong><small>Mọi thiết bị</small></span></label>
+          <label><input type="radio" name="format" value="ogg"><span><strong>OGG</strong><small>Opus, chất lượng gốc</small></span></label>
+          <label><input type="radio" name="format" value="m4a"><span><strong>M4A</strong><small>AAC, hợp với iPhone</small></span></label>
+        </div>
+
+        <div class="option-row">
+          <label class="field">
+            <span class="label">Chất lượng (bitrate)</span>
+            <select id="bitrate"></select>
+          </label>
+          <label class="checkbox">
+            <input type="checkbox" id="embed-cover" checked>
+            <span>Gắn ảnh bìa</span>
+          </label>
+        </div>
+        <p class="hint" id="format-hint"></p>
+      </fieldset>
+
+      <button type="button" class="button primary block" id="convert-button" disabled>Chuyển đổi</button>
+    </section>
+
+    <!-- Step 2: progress and downloads -->
+    <section class="card" id="progress" hidden>
+      <div class="summary">
+        <div>
+          <h2 id="summary-title">Đang xử lý…</h2>
+          <p class="hint" id="summary-detail"></p>
+        </div>
+        <div class="summary-actions">
+          <button type="button" class="button secondary" id="cancel-button">Huỷ</button>
+        </div>
+      </div>
+      <div class="bar large" role="progressbar" aria-label="Tiến độ chung" aria-valuemin="0" aria-valuemax="100" id="overall-bar"><span></span></div>
+      <ul class="item-list" id="job-list" aria-live="polite"></ul>
+      <div class="done-actions" id="done-actions" hidden>
+        <a class="button primary" id="download-all" href="#" download>Tải tất cả</a>
+        <button type="button" class="button secondary" id="new-button">Chuyển đổi link khác</button>
+      </div>
+    </section>
+
+    <p class="legal">Chỉ tải nội dung bạn có quyền sử dụng (video của bạn, nội dung Creative Commons…). Tôn trọng bản quyền và điều khoản của YouTube.</p>
+  </main>
+
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

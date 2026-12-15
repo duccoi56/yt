@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ytmp3</AssemblyName>
+    <RootNamespace>YtMp3.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\YtMp3.Core\YtMp3.Core.csproj" />
+  </ItemGroup>
+
+</Project>
