@@ -24,10 +24,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     private readonly TempDir _data = new();
     private readonly Dictionary<string, string> _settings;
 
-    public ApiFactory(FakeYoutubeExtractor? extractor = null, Dictionary<string, string>? settings = null)
+    private readonly bool _replaceExtractor;
+
+    /// <param name="replaceExtractor">False = keep the app's own extractor selection (yt-dlp / YoutubeExplode).</param>
+    public ApiFactory(FakeYoutubeExtractor? extractor = null, Dictionary<string, string>? settings = null, bool replaceExtractor = true)
     {
         Extractor = extractor ?? new FakeYoutubeExtractor();
         _settings = settings ?? [];
+        _replaceExtractor = replaceExtractor;
     }
 
     public FakeYoutubeExtractor Extractor { get; }
@@ -45,8 +49,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
         builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<IYoutubeExtractor>();
-            services.AddSingleton<IYoutubeExtractor>(Extractor);
+            if (_replaceExtractor)
+            {
+                services.RemoveAll<IYoutubeExtractor>();
+                services.AddSingleton<IYoutubeExtractor>(Extractor);
+            }
+
             services.AddSingleton<TimeProvider>(Time);
         });
     }

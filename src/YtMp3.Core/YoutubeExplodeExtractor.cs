@@ -117,7 +117,7 @@ public sealed class YoutubeExplodeExtractor : IYoutubeExtractor, IDisposable
         return best;
     }
 
-    private static bool IsJpegUrl(string url)
+    internal static bool IsJpegUrl(string url)
     {
         var path = url.Split('?', 2)[0];
         return path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
@@ -126,6 +126,10 @@ public sealed class YoutubeExplodeExtractor : IYoutubeExtractor, IDisposable
 
     private static YtMp3Exception Translate(Exception ex, string videoId) => ex switch
     {
+        RequestLimitExceededException =>
+            new YtMp3Exception(ErrorCode.BlockedByYoutube, $"YouTube is rate-limiting this server: {ex.Message}", ex),
+        _ when YtDlpExtractor.LooksLikeBotCheck(ex.Message) =>
+            new YtMp3Exception(ErrorCode.BlockedByYoutube, $"YouTube is blocking this server: {ex.Message}", ex),
         VideoUnavailableException or VideoUnplayableException or VideoRequiresPurchaseException =>
             new YtMp3Exception(ErrorCode.VideoUnavailable,
                 $"Video {videoId} is unavailable: {ex.Message} " +

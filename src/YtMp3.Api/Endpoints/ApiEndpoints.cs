@@ -30,12 +30,37 @@ public static class ApiEndpoints
         return app;
     }
 
-    private static async Task<IResult> GetHealthAsync(FfmpegConverter ffmpeg, JobQueue queue, JobStore jobs, ConversionCache cache, CancellationToken ct)
+    private static async Task<IResult> GetHealthAsync(
+        FfmpegConverter ffmpeg, ExtractorSelection extractor, IServiceProvider services,
+        JobQueue queue, JobStore jobs, ConversionCache cache, CancellationToken ct)
     {
         try
         {
             var version = await ffmpeg.GetVersionAsync(ct);
-            return Results.Ok(new { status = "ok", ffmpeg = version, queued = queue.Pending, jobs = jobs.Count, cachedFiles = cache.Count, cachedBytes = cache.TotalBytes });
+            string extractorVersion;
+            try
+            {
+                extractorVersion = extractor.UseYtDlp
+                    ? "yt-dlp " + await services.GetRequiredService<YtDlpExtractor>().GetVersionAsync(ct)
+                    : "YoutubeExplode";
+            }
+            catch (YtMp3Exception ex)
+            {
+                extractorVersion = "error: " + ex.Message;
+            }
+
+            return Results.Ok(new
+            {
+                status = "ok",
+                ffmpeg = version,
+                extractor = extractorVersion,
+                cookies = extractor.HasCookies,
+                proxy = extractor.HasProxy,
+                queued = queue.Pending,
+                jobs = jobs.Count,
+                cachedFiles = cache.Count,
+                cachedBytes = cache.TotalBytes,
+            });
         }
         catch (YtMp3Exception ex)
         {

@@ -21,9 +21,21 @@ public static class ServiceCollectionExtensions
         services.AddMemoryCache();
         services.AddProblemDetails();
 
+        services.AddSingleton<ExtractorSelection>();
         services.AddSingleton<YoutubeExplodeExtractor>();
+        services.AddSingleton(sp =>
+        {
+            var o = sp.GetRequiredService<IOptions<YtMp3Options>>().Value;
+            return new YtDlpExtractor(new YtDlpOptions
+            {
+                ExecutablePath = o.YtDlpPath,
+                CookiesFile = string.IsNullOrWhiteSpace(o.CookiesFile) ? null : o.CookiesFile,
+                Proxy = string.IsNullOrWhiteSpace(o.Proxy) ? null : o.Proxy,
+                CacheDirectory = sp.GetRequiredService<DataDirectories>().YtDlpCache,
+            });
+        });
         services.AddSingleton<IYoutubeExtractor>(sp => new CachedMetadataExtractor(
-            sp.GetRequiredService<YoutubeExplodeExtractor>(),
+            ExtractorSelection.Create(sp),
             sp.GetRequiredService<IMemoryCache>()));
 
         services.AddSingleton(sp => new FfmpegConverter(sp.GetRequiredService<IOptions<YtMp3Options>>().Value.FfmpegPath));

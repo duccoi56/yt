@@ -19,9 +19,14 @@ public sealed class DataDirectories
     /// <summary>Per-job files (zip archives).</summary>
     public string Jobs { get; }
 
+    /// <summary>yt-dlp's cache of YouTube player code (kept across restarts, speeds up calls).</summary>
+    public string YtDlpCache { get; }
+
     public DataDirectories(IOptions<YtMp3Options> options)
     {
         Root = options.Value.ResolveDataDirectory();
+        YtDlpCache = Path.Combine(Root, "ytdlp-cache");
+        Directory.CreateDirectory(YtDlpCache);
         Work = Path.Combine(Root, "work");
         Cache = Path.Combine(Root, "cache");
         Jobs = Path.Combine(Root, "jobs");

@@ -31,6 +31,10 @@ Cấu hình trong `src/YtMp3.Api/appsettings.json` (mục `YtMp3`) hoặc biến
 |---|---|---|
 | `DataDirectory` | thư mục temp | Nơi chứa file tạm, cache, zip (xoá sạch khi khởi động) |
 | `FfmpegPath` | `ffmpeg` | Đường dẫn ffmpeg |
+| `Extractor` | `Auto` | `Auto`, `YtDlp` hoặc `YoutubeExplode` |
+| `YtDlpPath` | `yt-dlp` | Đường dẫn yt-dlp |
+| `CookiesFile` | (trống) | File cookies.txt của YouTube (chỉ với yt-dlp) |
+| `Proxy` | (trống) | Proxy cho yt-dlp |
 | `MaxConcurrentConversions` | 2 | Số video xử lý cùng lúc |
 | `MaxUrlsPerJob` | 20 | Số link tối đa mỗi lần |
 | `QueueCapacity` | 100 | Số video chờ tối đa (vượt → 503) |
@@ -57,6 +61,26 @@ Gói miễn phí "ngủ" sau 15 phút không dùng, lần mở đầu tiên ch�
 **Dùng từ điện thoại khi chạy trên máy tính ở nhà:** chạy `dotnet run --project src/YtMp3.Api --urls http://0.0.0.0:5080`
 (hoặc `docker run -p 5080:8080 ytmp3`), rồi trên điện thoại cùng Wi-Fi mở `http://<IP-máy-tính>:5080`
 (xem IP bằng `ipconfig` trên Windows; có thể phải cho phép cổng 5080 trong Windows Firewall).
+
+## yt-dlp, cookie và proxy (khi YouTube chặn máy chủ)
+App có hai bộ tải YouTube: **yt-dlp** (mặc định trong Docker image, kèm Deno) và **YoutubeExplode** (dự phòng).
+`Extractor = Auto` dùng yt-dlp nếu tìm thấy trên máy, nếu không thì dùng YoutubeExplode. Xem bộ đang dùng tại `/api/health`.
+
+Nếu video báo **"YouTube đang chặn máy chủ này"**, có thể thêm cookie của một tài khoản YouTube:
+
+1. **Lấy cookies.txt** (cần máy tính, làm một lần). Nên dùng một tài khoản Google phụ, vì tài khoản dùng cho việc này có thể bị YouTube hạn chế:
+   - Mở cửa sổ ẩn danh, đăng nhập YouTube.
+   - Trong cùng cửa sổ, mở tab `https://www.youtube.com/robots.txt`.
+   - Dùng tiện ích **"Get cookies.txt LOCALLY"** (Chrome/Firefox) để xuất cookie của `youtube.com` (định dạng Netscape).
+   - Đóng cửa sổ ẩn danh ngay (không đăng xuất), để cookie không bị YouTube đổi.
+2. **Đưa lên Render**: vào service → **Environment** →
+   - **Secret Files → Add Secret File**: tên `cookies.txt`, dán nội dung file.
+   - **Environment Variables → Add**: `YtMp3__CookiesFile` = `/etc/secrets/cookies.txt`.
+   - Lưu → Render tự deploy lại. Mở `/api/health` phải thấy `"cookies": true`.
+3. Cookie hết hạn sau một thời gian; khi lại bị chặn, xuất cookie mới và thay nội dung secret file.
+
+Proxy (ví dụ proxy dân dụng trả phí): biến môi trường `YtMp3__Proxy` = `http://user:pass@host:port`.
+Khi YouTube thay đổi và yt-dlp ngừng chạy: trên Render bấm **Manual Deploy → Clear build cache & deploy** để lấy bản yt-dlp mới nhất.
 
 ## Web API
 | Method | Đường dẫn | Mô tả |
@@ -117,20 +141,20 @@ Tiến độ báo qua `IProgress<ConversionProgress>` (stage + % tổng), giai �
 | TagLibSharp khai báo nhưng không dùng, checkbox thumbnail chưa làm | Tag + ảnh bìa (WebP/BMP tự đổi sang JPEG) |
 | MessageBox/SaveFileDialog trong logic tải | Lõi không có UI, lỗi có mã `ErrorCode` |
 | File tạm còn lại khi lỗi | Thư mục tạm riêng mỗi job, luôn xoá |
-| Không có test | 104 test (lõi + API) |
+| Không có test | 145 test (lõi + API) |
 
 ## Lộ trình
 - [x] Giai đoạn 0 – thư viện lõi + CLI
 - [x] Giai đoạn 1 – Web API, hàng đợi, SSE, giao diện web
 - [x] Giai đoạn 2 – nhiều link + zip, OGG/M4A, bitrate, ảnh bìa, cache
 - [ ] Giai đoạn 3 – rate limit theo IP, giới hạn dung lượng đĩa, chia lượt công bằng giữa người dùng, logging (Docker: đã có)
-- [ ] Mở rộng – playlist, `YtDlpExtractor` dự phòng, tài khoản
+- [x] `YtDlpExtractor` + cookie + proxy
+- [ ] Mở rộng – playlist, tài khoản
 
 ## Lưu ý: YouTube chặn IP máy chủ
 Trên IP cloud/VPS, YouTube thường trả `LOGIN_REQUIRED – "Sign in to confirm you're not a bot"`
 và YoutubeExplode báo thành `VideoUnavailable`. Trên máy cá nhân (IP dân dụng) thường không bị.
-Hướng xử lý cho giai đoạn sau: chạy trên máy/IP dân dụng, dùng cookie tài khoản, hoặc thêm
-`YtDlpExtractor` (yt-dlp hỗ trợ cookie + PO token) sau interface `IYoutubeExtractor`.
+Cách xử lý: dùng yt-dlp (mặc định trong Docker), thêm cookie hoặc proxy (xem mục trên), hoặc chạy trên máy/IP dân dụng.
 
 ## Pháp lý
 Chỉ dùng cho nội dung bạn có quyền tải (video của bạn, Creative Commons...). Điều khoản YouTube cấm tải

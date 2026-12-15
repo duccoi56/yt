@@ -23,6 +23,7 @@ public static class ApiErrors
         ErrorCode.VideoUnavailable or ErrorCode.NoAudioStream => StatusCodes.Status404NotFound,
         ErrorCode.VideoTooLong or ErrorCode.LiveStreamNotSupported => StatusCodes.Status422UnprocessableEntity,
         ErrorCode.DownloadFailed => StatusCodes.Status502BadGateway,
+        ErrorCode.BlockedByYoutube => StatusCodes.Status503ServiceUnavailable,
         _ => StatusCodes.Status500InternalServerError,
     };
 

@@ -18,6 +18,7 @@
       case 'InvalidUrl': return 'Link YouTube không hợp lệ.';
       case 'InvalidOptions': return 'Tuỳ chọn không hợp lệ.';
       case 'VideoUnavailable': return 'Video không khả dụng (riêng tư, đã xoá, hoặc YouTube đang chặn máy chủ).';
+      case 'BlockedByYoutube': return 'YouTube đang chặn máy chủ này (kiểm tra chống bot). Cần thêm cookie YouTube hoặc chạy trên máy tính ở nhà.';
       case 'VideoTooLong': return `Video dài hơn giới hạn ${config.maxDurationMinutes} phút.`;
       case 'LiveStreamNotSupported': return 'Không hỗ trợ video đang phát trực tiếp.';
       case 'NoAudioStream': return 'Video không có âm thanh.';

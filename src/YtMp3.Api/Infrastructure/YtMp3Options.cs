@@ -10,6 +10,17 @@ public sealed class YtMp3Options
 
     public string FfmpegPath { get; set; } = "ffmpeg";
 
+    /// <summary>"Auto" (yt-dlp if installed, else YoutubeExplode), "YtDlp" or "YoutubeExplode".</summary>
+    public string Extractor { get; set; } = "Auto";
+
+    public string YtDlpPath { get; set; } = "yt-dlp";
+
+    /// <summary>Netscape cookies.txt from a logged-in YouTube session (yt-dlp only). Empty = no cookies.</summary>
+    public string CookiesFile { get; set; } = "";
+
+    /// <summary>Proxy for yt-dlp, e.g. http://user:pass@host:port. Empty = direct.</summary>
+    public string Proxy { get; set; } = "";
+
     /// <summary>How many videos are downloaded/converted at the same time.</summary>
     public int MaxConcurrentConversions { get; set; } = 2;
 
@@ -46,5 +57,6 @@ public sealed class YtMp3Options
         if (JobTtlMinutes < 1) yield return "JobTtlMinutes must be ≥ 1.";
         if (CacheTtlMinutes < JobTtlMinutes) yield return "CacheTtlMinutes must be ≥ JobTtlMinutes (finished jobs point at cached files).";
         if (CleanupIntervalSeconds < 1) yield return "CleanupIntervalSeconds must be ≥ 1.";
+        if (Extractor is not ("Auto" or "YtDlp" or "YoutubeExplode")) yield return "Extractor must be Auto, YtDlp or YoutubeExplode.";
     }
 }
