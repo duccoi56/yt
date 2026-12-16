@@ -28,7 +28,8 @@ public sealed class CleanupService(
     {
         var now = time.GetUtcNow();
         var removedJobs = jobs.RemoveFinishedBefore(now - TimeSpan.FromMinutes(options.Value.JobTtlMinutes));
-        var removedFiles = cache.EvictOlderThan(now - TimeSpan.FromMinutes(options.Value.CacheTtlMinutes));
+        var removedFiles = cache.EvictOlderThan(now - TimeSpan.FromMinutes(options.Value.CacheTtlMinutes))
+                           + cache.EnforceSizeLimit();
 
         if (removedJobs + removedFiles > 0)
             logger.LogInformation("Cleanup removed {Jobs} jobs and {Files} cached files", removedJobs, removedFiles);

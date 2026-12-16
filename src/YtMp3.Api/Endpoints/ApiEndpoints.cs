@@ -30,42 +30,34 @@ public static class ApiEndpoints
         return app;
     }
 
+    /// <summary>
+    /// Cheap enough to be polled every few seconds: never starts a program itself. Tool versions are
+    /// looked up once in the background and shown as "checking" until known.
+    /// </summary>
     private static async Task<IResult> GetHealthAsync(
-        FfmpegConverter ffmpeg, ExtractorSelection extractor, IServiceProvider services,
-        JobQueue queue, JobStore jobs, ConversionCache cache, CancellationToken ct)
+        ToolVersions versions, ExtractorSelection extractor, JobQueue queue, JobStore jobs, ConversionCache cache)
     {
-        try
-        {
-            var version = await ffmpeg.GetVersionAsync(ct);
-            string extractorVersion;
-            try
-            {
-                extractorVersion = extractor.UseYtDlp
-                    ? "yt-dlp " + await services.GetRequiredService<YtDlpExtractor>().GetVersionAsync(ct)
-                    : "YoutubeExplode";
-            }
-            catch (YtMp3Exception ex)
-            {
-                extractorVersion = "error: " + ex.Message;
-            }
+        var lookup = versions.GetAsync();
+        var known = await Task.WhenAny(lookup, Task.Delay(TimeSpan.FromSeconds(2))) == lookup && lookup.IsCompletedSuccessfully;
+        var tools = known ? lookup.Result : null;
 
-            return Results.Ok(new
-            {
-                status = "ok",
-                ffmpeg = version,
-                extractor = extractorVersion,
-                cookies = extractor.HasCookies,
-                proxy = extractor.HasProxy,
-                queued = queue.Pending,
-                jobs = jobs.Count,
-                cachedFiles = cache.Count,
-                cachedBytes = cache.TotalBytes,
-            });
-        }
-        catch (YtMp3Exception ex)
+        var body = new
         {
-            return ApiErrors.Problem(StatusCodes.Status503ServiceUnavailable, ex.Code.ToString(), ex.Message);
-        }
+            status = tools?.FfmpegError is null ? "ok" : "error",
+            ffmpeg = tools?.Ffmpeg ?? "checking",
+            extractor = tools?.Extractor ?? "checking",
+            cookies = extractor.HasCookies,
+            proxy = extractor.HasProxy,
+            queued = queue.Pending,
+            jobs = jobs.Count,
+            cachedFiles = cache.Count,
+            cachedBytes = cache.TotalBytes,
+        };
+
+        return tools?.FfmpegError is { } error
+            ? ApiErrors.Problem(StatusCodes.Status503ServiceUnavailable, nameof(ErrorCode.FfmpegNotFound), error,
+                new Dictionary<string, object?> { ["health"] = body })
+            : Results.Ok(body);
     }
 
     /// <summary>Limits and choices the UI needs to render its form.</summary>

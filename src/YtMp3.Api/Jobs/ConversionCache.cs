@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Extensions.Options;
 using YtMp3.Api.Infrastructure;
 using YtMp3.Core;
 
@@ -32,6 +33,7 @@ public sealed record CachedAudio(
 public sealed class ConversionCache(
     ConversionPipeline pipeline,
     DataDirectories directories,
+    IOptions<YtMp3Options> options,
     TimeProvider time,
     ILogger<ConversionCache> logger)
 {
@@ -138,6 +140,33 @@ public sealed class ConversionCache(
         return removed;
     }
 
+    /// <summary>
+    /// Deletes least recently used files until the cache fits in <see cref="YtMp3Options.MaxCacheSizeMB"/>.
+    /// <paramref name="keepKey"/> (the file just produced) is never evicted.
+    /// </summary>
+    public int EnforceSizeLimit(string? keepKey = null)
+    {
+        var limit = (long)options.Value.MaxCacheSizeMB * 1024 * 1024;
+        if (limit <= 0)
+            return 0;
+
+        var removed = 0;
+        foreach (var entry in _entries.Values.OrderBy(e => e.LastAccess).ToList())
+        {
+            if (TotalBytes <= limit)
+                break;
+            if (entry.Key == keepKey || !_entries.TryRemove(entry.Key, out _))
+                continue;
+
+            TryDeleteDirectory(Path.GetDirectoryName(entry.FilePath)!);
+            removed++;
+        }
+
+        if (removed > 0)
+            logger.LogInformation("Cache over {Limit} MB: removed {Count} least recently used files", options.Value.MaxCacheSizeMB, removed);
+        return removed;
+    }
+
     private async Task<CachedAudio> ConvertAsync(string key, string videoId, ConversionOptions options, InFlight flight)
     {
         var directory = Path.Combine(directories.Cache, key);
@@ -151,6 +180,7 @@ public sealed class ConversionCache(
                 LastAccess = time.GetUtcNow(),
             };
             _entries[key] = entry;
+            EnforceSizeLimit(keepKey: key);
             logger.LogInformation("Converted {VideoId} to {Format} ({Bytes} bytes, copy={Copy})",
                 videoId, options.Format, result.SizeBytes, result.StreamCopied);
             return entry;
