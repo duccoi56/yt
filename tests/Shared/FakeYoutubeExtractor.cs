@@ -25,6 +25,9 @@ public sealed class FakeYoutubeExtractor(string sourceEncoder = "libopus", strin
 
     public Action? OnDownloaded { get; set; }
 
+    /// <summary>Longest tone actually generated (keeps tests fast even for "long" videos).</summary>
+    public double MaxToneSeconds { get; set; } = 3;
+
     public int MetadataRequests => Volatile.Read(ref _metadataRequests);
     public int DownloadRequests => Volatile.Read(ref _downloadRequests);
     public int ThumbnailRequests => Volatile.Read(ref _thumbnailRequests);
@@ -58,7 +61,7 @@ public sealed class FakeYoutubeExtractor(string sourceEncoder = "libopus", strin
         Directory.CreateDirectory(destinationDirectory);
         var path = Path.Combine(destinationDirectory, $"source.{container}");
         var seconds = (DurationOverrides.TryGetValue(videoId, out var d) ? d : Duration)?.TotalSeconds ?? 3;
-        await TestMedia.CreateToneAsync(path, sourceEncoder, Math.Min(seconds, 3));
+        await TestMedia.CreateToneAsync(path, sourceEncoder, Math.Min(seconds, MaxToneSeconds));
         cancellationToken.ThrowIfCancellationRequested();
 
         progress?.Report(0.5);

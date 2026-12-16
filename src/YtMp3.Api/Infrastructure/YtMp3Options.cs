@@ -42,6 +42,12 @@ public sealed class YtMp3Options
 
     public int CleanupIntervalSeconds { get; set; } = 300;
 
+    /// <summary>
+    /// Upper bound for converted files kept in the cache, in MB. When exceeded, the least recently
+    /// used files are deleted. 0 = unlimited. Useful on hosts with small disks (Render free: 2 GB).
+    /// </summary>
+    public int MaxCacheSizeMB { get; set; }
+
     public string ResolveDataDirectory() =>
         string.IsNullOrWhiteSpace(DataDirectory)
             ? Path.Combine(Path.GetTempPath(), "ytmp3")
@@ -57,6 +63,7 @@ public sealed class YtMp3Options
         if (JobTtlMinutes < 1) yield return "JobTtlMinutes must be ≥ 1.";
         if (CacheTtlMinutes < JobTtlMinutes) yield return "CacheTtlMinutes must be ≥ JobTtlMinutes (finished jobs point at cached files).";
         if (CleanupIntervalSeconds < 1) yield return "CleanupIntervalSeconds must be ≥ 1.";
+        if (MaxCacheSizeMB < 0) yield return "MaxCacheSizeMB must be ≥ 0 (0 = unlimited).";
         if (Extractor is not ("Auto" or "YtDlp" or "YoutubeExplode")) yield return "Extractor must be Auto, YtDlp or YoutubeExplode.";
     }
 }

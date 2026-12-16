@@ -43,6 +43,7 @@ Cấu hình trong `src/YtMp3.Api/appsettings.json` (mục `YtMp3`) hoặc biến
 | `JobTtlMinutes` | 60 | Job đã xong bị xoá sau thời gian này |
 | `CacheTtlMinutes` | 180 | File đã chuyển đổi bị xoá nếu không ai dùng (≥ JobTtl) |
 | `CleanupIntervalSeconds` | 300 | Chu kỳ dọn dẹp |
+| `MaxCacheSizeMB` | 0 (Docker: 800) | Dung lượng cache tối đa, vượt thì xoá file ít dùng nhất (0 = không giới hạn) |
 
 ## Chạy bằng Docker / deploy lên mạng
 ```bash

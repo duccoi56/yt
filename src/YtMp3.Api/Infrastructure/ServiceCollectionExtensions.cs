@@ -45,6 +45,7 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<FfmpegConverter>(),
             sp.GetRequiredService<DataDirectories>().Work));
 
+        services.AddSingleton<ToolVersions>();
         services.AddSingleton<ConversionCache>();
         services.AddSingleton<JobStore>();
         services.AddSingleton<JobQueue>();

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -108,5 +109,68 @@ public class YtDlpApiTests
     {
         using var factory = new ApiFactory(settings: new() { ["YtMp3:Extractor"] = "Bogus" });
         Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+    }
+}
+
+public class DiskUsageTests
+{
+    [Fact]
+    public async Task Health_checks_do_not_start_ytdlp_every_time()
+    {
+        if (!FakeYtDlp.Supported) return;
+        using var fake = await FakeYtDlp.CreateAsync("{}");
+        using var factory = new ApiFactory(settings: new()
+        {
+            ["YtMp3:Extractor"] = "YtDlp",
+            ["YtMp3:YtDlpPath"] = fake.Path,
+        }, replaceExtractor: false);
+        var client = factory.CreateClient();
+
+        for (var i = 0; i < 10; i++)
+        {
+            var health = await client.GetFromJsonAsync<JsonElement>("/api/health");
+            Assert.Equal("ok", health.GetProperty("status").GetString());
+        }
+
+        var health2 = await client.GetFromJsonAsync<JsonElement>("/api/health");
+        Assert.Equal("yt-dlp 2026.12.12", health2.GetProperty("extractor").GetString());
+        Assert.Single(await File.ReadAllLinesAsync(fake.ArgsLog), l => l.Contains("--version"));
+    }
+
+    [Fact]
+    public async Task Missing_ffmpeg_makes_health_fail()
+    {
+        using var factory = new ApiFactory(settings: new() { ["YtMp3:FfmpegPath"] = "/nonexistent/ffmpeg" });
+        var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/api/health");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal("FfmpegNotFound", await ApiFactory.ErrorCodeAsync(response));
+    }
+
+    [Fact]
+    public async Task Cache_size_limit_evicts_least_recently_used_files()
+    {
+        var extractor = new FakeYoutubeExtractor { Duration = TimeSpan.FromSeconds(30), MaxToneSeconds = 30, TitleFor = id => id };
+        using var factory = new ApiFactory(extractor, new() { ["YtMp3:MaxCacheSizeMB"] = "2" });
+        var client = factory.CreateClient();
+        var cache = factory.Services.GetRequiredService<ConversionCache>();
+
+        // ~1.2 MB each at 320 kbps: only the newest file fits under 2 MB with the one before it evicted.
+        foreach (var id in new[] { "aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc" })
+        {
+            var job = await ApiFactory.WaitForFinishAsync(client, (await factory.CreateJobAsync(client, new { urls = new[] { id }, bitrate = 320 })).Id);
+            Assert.Equal(JobStatus.Completed, job.Status);
+            Assert.InRange(job.Items[0].SizeBytes!.Value, 1_000_000, 2_000_000);
+            factory.Time.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        Assert.InRange(cache.TotalBytes, 1, 2L * 1024 * 1024);
+        Assert.Single(Directory.GetDirectories(Path.Combine(factory.DataDirectory, "cache")));
+
+        // The newest file is still served; an evicted one reports "Expired".
+        var latest = (await ApiFactory.GetJobAsync(client, (await factory.CreateJobAsync(client, new { urls = new[] { "ccccccccccc" }, bitrate = 320 })).Id));
+        latest = await ApiFactory.WaitForFinishAsync(client, latest.Id);
+        Assert.True(latest.Items[0].CacheHit);
     }
 }

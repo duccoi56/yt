@@ -6,6 +6,9 @@ builder.Services.AddYtMp3(builder.Configuration);
 
 var app = builder.Build();
 
+// Look up ffmpeg / yt-dlp versions in the background so the first health check answers at once.
+_ = app.Services.GetRequiredService<ToolVersions>().GetAsync();
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseDefaultFiles();
